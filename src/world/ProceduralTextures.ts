@@ -275,6 +275,27 @@ function createGrassTexture(): THREE.CanvasTexture {
   return configureRepeat(new THREE.CanvasTexture(c), 10, 14, true);
 }
 
+function createUrbanGroundTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const [c, ctx] = makeCanvas(size);
+  // Warm tropical soil/urban paving mix (replaces flat dull grey!)
+  ctx.fillStyle = '#6f735b';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 16000; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const pick = Math.random();
+    if (pick < 0.45) {
+      ctx.fillStyle = `rgb(${88 + Math.floor(Math.random() * 25)},${102 + Math.floor(Math.random() * 26)},${68 + Math.floor(Math.random() * 18)})`;
+    } else {
+      const v = 104 + Math.floor(Math.random() * 34);
+      ctx.fillStyle = `rgb(${v},${v - 2},${v - 10})`;
+    }
+    ctx.fillRect(x, y, 4, 4);
+  }
+  return configureRepeat(new THREE.CanvasTexture(c), 90, 90, true);
+}
+
 export function createRoadMaterialSet(): RoadMaterialSet {
   const asphalt = createAsphaltTextures();
   const concrete = createConcreteTextures();
@@ -308,7 +329,7 @@ export function createRoadMaterialSet(): RoadMaterialSet {
       metalness: 0.02,
     }),
     ground: new THREE.MeshStandardMaterial({
-      color: '#5a5a52',
+      map: createUrbanGroundTexture(),
       roughness: 0.98,
       metalness: 0.0,
     }),

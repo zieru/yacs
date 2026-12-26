@@ -60,19 +60,18 @@ export class TrafficManager {
 
   private pickNpcType(): VehicleTypeId {
     const r = Math.random();
-    // Medan realistic traffic mix: ~45% motorbikes, ~26% Avanzo, ~12% Fortunir, ~17% Briyo/Marchi
+    // 100% real 3D GLB cars on the road (Avanzo, Marchi, Briyo) + NPC motorbikes (Bitto, Enmek)
     if (r < 0.25) return 'bitto';
     if (r < 0.45) return 'enmek';
-    if (r < 0.71) return 'avanzo';
-    if (r < 0.83) return 'fortunir';
-    if (r < 0.92) return 'marchi';
+    if (r < 0.78) return 'avanzo';
+    if (r < 0.90) return 'marchi';
     return 'briyo';
   }
 
   private spawnNPC(nearX: number, nearZ: number): void {
     const candidates = this.driveableRoads.filter((r) => {
       const [px, pz] = r.points[0];
-      return Math.hypot(px - nearX, pz - nearZ) < 900;
+      return Math.hypot(px - nearX, pz - nearZ) < 620;
     });
     const road =
       candidates.length > 0
@@ -86,8 +85,7 @@ export class TrafficManager {
     const isBike = typeId === 'bitto' || typeId === 'enmek';
     const colors = isBike ? BIKE_COLORS : CAR_COLORS;
     const color = colors[Math.floor(Math.random() * colors.length)];
-    const plateNum = 1000 + Math.floor(Math.random() * 8999);
-    const rig = createVehicleRig(typeId, color, `BK ${plateNum} MD`);
+    const rig = createVehicleRig(typeId, color);
 
     // Motorbikes hug edges & lane-split; cars stay in lane
     const halfW = road.width * 0.5;

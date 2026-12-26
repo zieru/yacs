@@ -6,7 +6,7 @@ export type WeatherOverride = 'auto' | WeatherMode;
 
 export type PlayableCarId = 'briyo' | 'marchi';
 
-export type VehicleTypeId = 'briyo' | 'marchi' | 'avanzo' | 'fortunir' | 'bitto' | 'enmek';
+export type VehicleTypeId = 'briyo' | 'marchi' | 'avanzo' | 'bitto' | 'enmek';
 
 export type TransmissionMode = 'AT' | 'MT';
 
@@ -91,6 +91,7 @@ export interface MedanMapData {
   landmarks: LandmarkPoint[];
   trafficLights: { id: string; x: number; z: number }[];
   trees: { x: number; z: number; scale: number }[];
+  railways?: { id: string; points: [number, number][] }[];
 }
 
 export interface VehicleSpec {
@@ -112,6 +113,7 @@ export interface VehicleSpec {
   defaultColor: string;
   plate: string;
   modelUrl?: string;
+  modelRotY?: number;
   description: string;
 }
 

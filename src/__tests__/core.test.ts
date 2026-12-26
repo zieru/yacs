@@ -127,15 +127,16 @@ describe('Vehicle roster (static GLB models & playable constraints)', () => {
     expect(playable).toEqual(['briyo', 'marchi']);
   });
 
-  it('defines static GLB model URLs for Briyo, Marchi, and Avanzo', () => {
+  it('defines static GLB model URLs and rotation fixes for Briyo, Marchi, and Avanzo', () => {
     expect(VEHICLE_SPECS.briyo.modelUrl).toBe('models/briyo.glb');
     expect(VEHICLE_SPECS.marchi.modelUrl).toBe('models/marchi.glb');
     expect(VEHICLE_SPECS.avanzo.modelUrl).toBe('models/avanzo.glb');
+    expect(VEHICLE_SPECS.avanzo.modelRotY).toBe(Math.PI);
   });
 
-  it('includes NPC cars (Avanzo, Fortunir) and motorbikes (Bitto, Enmek)', () => {
+  it('includes NPC cars (Avanzo) and motorbikes (Bitto, Enmek) with no boxy fortunir', () => {
     expect(VEHICLE_SPECS.avanzo.playable).toBe(false);
-    expect(VEHICLE_SPECS.fortunir.playable).toBe(false);
+    expect('fortunir' in VEHICLE_SPECS).toBe(false);
     expect(VEHICLE_SPECS.bitto.category).toBe('motorbike');
     expect(VEHICLE_SPECS.enmek.category).toBe('motorbike');
   });

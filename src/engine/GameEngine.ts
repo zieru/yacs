@@ -111,7 +111,10 @@ export class GameEngine {
     this.scene.add(this.particles.group);
 
     // Initialize Rapier3D WASM physics + core building colliders
-    await this.physics.init(save.player.x, save.player.z, save.player.yaw);
+    const spawn = initialSave
+      ? { x: save.player.x, z: save.player.z, yaw: save.player.yaw }
+      : this.findCleanSpawnPoint(-115, 75);
+    await this.physics.init(spawn.x, spawn.z, spawn.yaw);
     this.physics.addBuildingColliders(this.mapData.buildings);
     this.physics.carId = save.player.carId;
     this.physics.odometerKm = save.player.odometerKm;
@@ -206,8 +209,37 @@ export class GameEngine {
     this.audio.setEnabled(enabled);
   }
 
+  private findCleanSpawnPoint(targetX: number, targetZ: number): { x: number; z: number; yaw: number } {
+    let bestDist = Infinity;
+    let bestX = targetX;
+    let bestZ = targetZ;
+    let bestYaw = Math.PI;
+    for (const r of this.mapData.roads) {
+      if (r.highway !== 'primary' && r.highway !== 'secondary' && r.highway !== 'trunk') continue;
+      for (let i = 0; i < r.points.length - 1; i++) {
+        const [x1, z1] = r.points[i];
+        const [x2, z2] = r.points[i + 1];
+        const dx = x2 - x1;
+        const dz = z2 - z1;
+        const len2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0.15, Math.min(0.85, ((targetX - x1) * dx + (targetZ - z1) * dz) / len2));
+        const px = x1 + t * dx;
+        const pz = z1 + t * dz;
+        const d = Math.hypot(targetX - px, targetZ - pz);
+        if (d < bestDist) {
+          bestDist = d;
+          bestX = px;
+          bestZ = pz;
+          bestYaw = Math.atan2(dx, dz);
+        }
+      }
+    }
+    return { x: bestX, z: bestZ, yaw: bestYaw };
+  }
+
   public resetToMerdeka(): void {
-    this.physics.teleport(-115, 75, Math.PI);
+    const sp = this.findCleanSpawnPoint(-115, 75);
+    this.physics.teleport(sp.x, sp.z, sp.yaw);
   }
 
   public buildSaveData(): SaveDataV1 {
@@ -357,6 +389,7 @@ export class GameEngine {
       wm.rotation.x = this.physics.wheelSpinRad;
     }
     if (this.playerRig.steeringWheel) {
+      this.playerRig.steeringWheel.visible = this.cameraMode === 'cockpit';
       this.playerRig.steeringWheel.rotation.z = this.physics.steerAngleRad * 3.8;
     }
 
