@@ -10,8 +10,8 @@ export function createDefaultSave(): SaveDataV1 {
       x: -115,
       z: 75,
       yaw: Math.PI,
-      carId: 'agyo',
-      paintColor: '#e63946',
+      carId: 'briyo',
+      paintColor: '#f5b800',
       odometerKm: 0,
       fuelPct: 88,
       transmission: 'AT',
@@ -43,10 +43,12 @@ export function parseSaveJson(raw: string): SaveDataV1 | null {
       return null;
     }
     const base = createDefaultSave();
+    const rawCarId = parsed.player.carId as string;
+    const validCarId = rawCarId === 'marchi' ? 'marchi' : 'briyo';
     return {
       ...base,
       ...parsed,
-      player: { ...base.player, ...parsed.player },
+      player: { ...base.player, ...parsed.player, carId: validCarId },
       environment: { ...base.environment, ...parsed.environment },
       settings: { ...base.settings, ...parsed.settings },
       discoveredStreets: Array.isArray(parsed.discoveredStreets) ? parsed.discoveredStreets : base.discoveredStreets,

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { VehicleTypeId } from '../types/game';
 import { VEHICLE_SPECS } from './vehicleSpecs';
 
@@ -10,6 +11,83 @@ export interface VehicleRig {
   allWheelMeshes: THREE.Mesh[];
   brakeLights: THREE.MeshBasicMaterial;
   steeringWheel: THREE.Group | null;
+  usesGlb: boolean;
+}
+
+const modelCache = new Map<VehicleTypeId, THREE.Group>();
+let preloadPromise: Promise<void> | null = null;
+
+function normalizeGlbScene(raw: THREE.Group, targetLength: number): THREE.Group {
+  const wrapper = new THREE.Group();
+  const model = raw.clone(true);
+
+  model.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const mesh = obj as THREE.Mesh;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      // Ensure glossy PBR reflections look great under Medan sun
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((m) => {
+        if (m && 'envMapIntensity' in m) {
+          (m as THREE.MeshStandardMaterial).envMapIntensity = 1.15;
+        }
+      });
+    }
+  });
+
+  // Initial measure to orient longest axis along +Z
+  const box0 = new THREE.Box3().setFromObject(model);
+  const size0 = new THREE.Vector3();
+  box0.getSize(size0);
+  if (size0.x > size0.z * 1.15) {
+    model.rotation.y = Math.PI / 2;
+  }
+
+  model.updateMatrixWorld(true);
+  const box1 = new THREE.Box3().setFromObject(model);
+  const size1 = new THREE.Vector3();
+  box1.getSize(size1);
+  const currentLength = Math.max(size1.z, 0.001);
+  const scale = targetLength / currentLength;
+  model.scale.setScalar(scale);
+
+  // Center X/Z and sit wheels flush on road (y = 0)
+  model.updateMatrixWorld(true);
+  const box2 = new THREE.Box3().setFromObject(model);
+  const center2 = new THREE.Vector3();
+  box2.getCenter(center2);
+  model.position.x -= center2.x;
+  model.position.z -= center2.z;
+  model.position.y -= box2.min.y;
+
+  wrapper.add(model);
+  return wrapper;
+}
+
+export async function preloadVehicleModels(): Promise<void> {
+  if (preloadPromise) return preloadPromise;
+
+  const loader = new GLTFLoader();
+  const baseUrl = import.meta.env.BASE_URL || './';
+  const entries = (Object.values(VEHICLE_SPECS) as typeof VEHICLE_SPECS[VehicleTypeId][]).filter(
+    (s) => Boolean(s.modelUrl)
+  );
+
+  preloadPromise = Promise.all(
+    entries.map(async (spec) => {
+      const url = `${baseUrl}${spec.modelUrl}`;
+      try {
+        const gltf = await loader.loadAsync(url);
+        const normalized = normalizeGlbScene(gltf.scene, spec.length);
+        modelCache.set(spec.id, normalized);
+      } catch (err) {
+        console.warn(`[VehicleModels] Failed to load ${url}, using procedural fallback:`, err);
+      }
+    })
+  ).then(() => undefined);
+
+  return preloadPromise;
 }
 
 function makePlateTexture(plateText: string): THREE.CanvasTexture {
@@ -30,35 +108,6 @@ function makePlateTexture(plateText: string): THREE.CanvasTexture {
   ctx.font = '14px sans-serif';
   ctx.fillStyle = '#cfcfcf';
   ctx.fillText('MEDAN • SUMUT', 128, 63);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeParodyEmblemTexture(brand: string): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, 128, 128);
-  ctx.fillStyle = '#e6e9ec';
-  ctx.strokeStyle = '#40454c';
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  if (brand === 'Toyoka') {
-    ctx.ellipse(64, 64, 52, 34, 0, 0, Math.PI * 2);
-  } else {
-    ctx.roundRect(18, 22, 92, 84, 18);
-  }
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#1f2329';
-  ctx.font = 'bold 46px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(brand === 'Toyoka' ? 'TK' : brand === 'Hondo' ? 'HD' : 'YM', 64, 66);
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -96,8 +145,53 @@ export function createVehicleRig(
   const allWheelMeshes: THREE.Mesh[] = [];
   let steeringWheel: THREE.Group | null = null;
 
+  // ===== Use Real Static GLB Model when preloaded (briyo, marchi, avanzo) =====
+  const cachedGlb = modelCache.get(typeId);
+  if (cachedGlb) {
+    const glbClone = cachedGlb.clone(true);
+    bodyGroup.add(glbClone);
+
+    // Subtle brake-light glow overlays on rear bumper for braking readability
+    const glowGeo = new THREE.BoxGeometry(spec.width * 0.16, 0.08, 0.06);
+    for (const sx of [-1, 1]) {
+      const glow = new THREE.Mesh(glowGeo, brakeLights);
+      glow.position.set(sx * spec.width * 0.33, spec.height * 0.48, -spec.length * 0.49);
+      bodyGroup.add(glow);
+    }
+
+    // Add Medan BK license plate (rear & front)
+    const plateTex = makePlateTexture(customPlate || spec.plate);
+    const plateMat = new THREE.MeshBasicMaterial({ map: plateTex });
+    const plateRear = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.13), plateMat);
+    plateRear.rotation.y = Math.PI;
+    plateRear.position.set(0, spec.wheelRadius + 0.14, -spec.length * 0.502);
+    bodyGroup.add(plateRear);
+
+    // Optional RHD cockpit steering wheel for playable GLB cars
+    if (spec.playable) {
+      steeringWheel = new THREE.Group();
+      steeringWheel.position.set(spec.width * 0.2, spec.height * 0.62, spec.length * 0.06);
+      steeringWheel.rotation.x = -0.35;
+      const swRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 8, 16), trimMat);
+      const swSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.025), rimMat);
+      steeringWheel.add(swRing, swSpoke);
+      bodyGroup.add(steeringWheel);
+    }
+
+    return {
+      root,
+      bodyGroup,
+      bodyMaterial: bodyMat,
+      frontWheels,
+      allWheelMeshes,
+      brakeLights,
+      steeringWheel,
+      usesGlb: true,
+    };
+  }
+
+  // ===== Motorbikes (Bitto / Enmek) =====
   if (spec.category === 'motorbike') {
-    // Realistic scooter body (Bitto / Enmek) + rider with helmet
     const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 1.35), trimMat);
     deck.position.set(0, 0.42, 0);
     bodyGroup.add(deck);
@@ -125,7 +219,6 @@ export function createVehicleRig(
     tail.position.set(0, 0.74, -0.68);
     bodyGroup.add(tail);
 
-    // Rider torso + helmet
     const torso = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.18, 0.45, 4, 8),
       new THREE.MeshStandardMaterial({ color: Math.random() > 0.5 ? '#264653' : '#3a3f47', roughness: 0.9 })
@@ -142,7 +235,6 @@ export function createVehicleRig(
     helmet.castShadow = true;
     bodyGroup.add(helmet);
 
-    // Two wheels
     const wGeo = new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, 0.13, 12);
     wGeo.rotateZ(Math.PI / 2);
     for (const wz of [0.62, -0.62]) {
@@ -155,58 +247,42 @@ export function createVehicleRig(
       if (wz > 0) frontWheels.push(wg);
     }
 
-    return { root, bodyGroup, bodyMaterial: bodyMat, frontWheels, allWheelMeshes, brakeLights, steeringWheel };
+    return {
+      root,
+      bodyGroup,
+      bodyMaterial: bodyMat,
+      frontWheels,
+      allWheelMeshes,
+      brakeLights,
+      steeringWheel,
+      usesGlb: false,
+    };
   }
 
-  // ===== Car Models (Agyo, Briyo, Inovix, Fortunir) =====
+  // ===== Sculpted SUV Fallback (Toyoka Fortunir) =====
   const L = spec.length;
   const W = spec.width;
   const H = spec.height;
-  const baseH = spec.id === 'fortunir' ? 0.62 : spec.id === 'inovix' ? 0.56 : 0.48;
-  const cabinH = H - baseH - 0.24;
-  const cabinLen = spec.id === 'inovix' || spec.id === 'fortunir' ? L * 0.66 : L * 0.58;
-  const cabinOffsetZ = spec.id === 'inovix' || spec.id === 'fortunir' ? -L * 0.08 : -L * 0.06;
+  const baseH = 0.62;
+  const cabinH = H - baseH - 0.26;
+  const cabinLen = L * 0.66;
 
-  // Lower chassis
   const lower = new THREE.Mesh(new THREE.BoxGeometry(W, baseH, L), bodyMat);
   lower.position.set(0, spec.wheelRadius + baseH * 0.5 - 0.02, 0);
   lower.castShadow = true;
   lower.receiveShadow = true;
   bodyGroup.add(lower);
 
-  // Dark rocker bumpers
-  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(W * 0.96, 0.2, 0.18), trimMat);
-  frontBumper.position.set(0, spec.wheelRadius + 0.06, L * 0.49);
-  bodyGroup.add(frontBumper);
-  const rearBumper = frontBumper.clone();
-  rearBumper.position.z = -L * 0.49;
-  bodyGroup.add(rearBumper);
-
-  // Grille
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(W * 0.56, 0.22, 0.08), trimMat);
-  grille.position.set(0, spec.wheelRadius + 0.24, L * 0.502);
-  bodyGroup.add(grille);
-
-  // Upper cabin
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(W * 0.88, cabinH, cabinLen), bodyMat);
-  cabin.position.set(0, spec.wheelRadius + baseH + cabinH * 0.45, cabinOffsetZ);
+  cabin.position.set(0, spec.wheelRadius + baseH + cabinH * 0.45, -L * 0.08);
   cabin.castShadow = true;
   bodyGroup.add(cabin);
 
-  // Windows wrap
-  const winBox = new THREE.Mesh(new THREE.BoxGeometry(W * 0.9, cabinH * 0.72, cabinLen * 0.88), glassMat);
-  winBox.position.set(0, spec.wheelRadius + baseH + cabinH * 0.44, cabinOffsetZ);
+  const winBox = new THREE.Mesh(new THREE.BoxGeometry(W * 0.9, cabinH * 0.7, cabinLen * 0.88), glassMat);
+  winBox.position.set(0, spec.wheelRadius + baseH + cabinH * 0.44, -L * 0.08);
   bodyGroup.add(winBox);
 
-  // Sporty rear spoiler for Hondo Briyo
-  if (spec.id === 'briyo') {
-    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(W * 0.78, 0.08, 0.28), trimMat);
-    spoiler.position.set(0, spec.wheelRadius + baseH + cabinH * 0.92, cabinOffsetZ - cabinLen * 0.48);
-    bodyGroup.add(spoiler);
-  }
-
-  // Headlights
-  const hlGeo = new THREE.BoxGeometry(W * 0.22, 0.14, 0.08);
+  const hlGeo = new THREE.BoxGeometry(W * 0.22, 0.12, 0.08);
   for (const sx of [-1, 1]) {
     const hl = new THREE.Mesh(hlGeo, headMat);
     hl.position.set(sx * W * 0.34, spec.wheelRadius + baseH - 0.12, L * 0.504);
@@ -215,65 +291,25 @@ export function createVehicleRig(
     const tl = new THREE.Mesh(hlGeo, brakeLights);
     tl.position.set(sx * W * 0.34, spec.wheelRadius + baseH - 0.1, -L * 0.504);
     bodyGroup.add(tl);
-
-    // Side mirrors
-    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.14), bodyMat);
-    mirror.position.set(sx * (W * 0.52), spec.wheelRadius + baseH + 0.12, L * 0.18);
-    bodyGroup.add(mirror);
   }
 
-  // Custom Parody Brand Emblem (NO real logos)
-  const emblemTex = makeParodyEmblemTexture(spec.brand);
-  const emblem = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.18, 0.18),
-    new THREE.MeshBasicMaterial({ map: emblemTex, transparent: true })
-  );
-  emblem.position.set(0, spec.wheelRadius + 0.26, L * 0.545);
-  bodyGroup.add(emblem);
-
-  // Medan BK License Plates (Front & Rear)
   const plateTex = makePlateTexture(customPlate || spec.plate);
   const plateMat = new THREE.MeshBasicMaterial({ map: plateTex });
-  const plateFront = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.15), plateMat);
-  plateFront.position.set(0, spec.wheelRadius + 0.06, L * 0.585);
-  bodyGroup.add(plateFront);
-
   const plateRear = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.15), plateMat);
   plateRear.rotation.y = Math.PI;
-  plateRear.position.set(0, spec.wheelRadius + 0.06, -L * 0.585);
+  plateRear.position.set(0, spec.wheelRadius + 0.12, -L * 0.505);
   bodyGroup.add(plateRear);
 
-  // Cockpit interior + rotating steering wheel (visible in Cockpit Camera)
-  if (spec.playable) {
-    const dash = new THREE.Mesh(new THREE.BoxGeometry(W * 0.82, 0.28, 0.42), trimMat);
-    dash.position.set(0, spec.wheelRadius + baseH + 0.08, L * 0.18);
-    bodyGroup.add(dash);
-
-    steeringWheel = new THREE.Group();
-    // Right-hand drive (Indonesia / Medan!)
-    steeringWheel.position.set(W * 0.22, spec.wheelRadius + baseH + 0.2, L * 0.04);
-    steeringWheel.rotation.x = -0.35;
-    const swRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 16), trimMat);
-    const swSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.03), rimMat);
-    steeringWheel.add(swRing, swSpoke);
-    bodyGroup.add(steeringWheel);
-  }
-
-  // 4 Wheels
-  const tireGeo = new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, 0.24, 16);
+  const tireGeo = new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, 0.26, 16);
   tireGeo.rotateZ(Math.PI / 2);
-  const rimGeo = new THREE.CylinderGeometry(spec.wheelRadius * 0.62, spec.wheelRadius * 0.62, 0.255, 10);
+  const rimGeo = new THREE.CylinderGeometry(spec.wheelRadius * 0.62, spec.wheelRadius * 0.62, 0.275, 10);
   rimGeo.rotateZ(Math.PI / 2);
 
-  const wx = W * 0.49;
-  const wzFront = spec.wheelBase * 0.5;
-  const wzRear = -spec.wheelBase * 0.5;
-
   for (const [x, z, isFront] of [
-    [-wx, wzFront, true],
-    [wx, wzFront, true],
-    [-wx, wzRear, false],
-    [wx, wzRear, false],
+    [-W * 0.49, spec.wheelBase * 0.5, true],
+    [W * 0.49, spec.wheelBase * 0.5, true],
+    [-W * 0.49, -spec.wheelBase * 0.5, false],
+    [W * 0.49, -spec.wheelBase * 0.5, false],
   ] as [number, number, boolean][]) {
     const wg = new THREE.Group();
     wg.position.set(x, spec.wheelRadius, z);
@@ -287,5 +323,14 @@ export function createVehicleRig(
     if (isFront) frontWheels.push(wg);
   }
 
-  return { root, bodyGroup, bodyMaterial: bodyMat, frontWheels, allWheelMeshes, brakeLights, steeringWheel };
+  return {
+    root,
+    bodyGroup,
+    bodyMaterial: bodyMat,
+    frontWheels,
+    allWheelMeshes,
+    brakeLights,
+    steeringWheel,
+    usesGlb: false,
+  };
 }

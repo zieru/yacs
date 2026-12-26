@@ -24,7 +24,7 @@ export class VehiclePhysics {
   public maxRpm = 7200;
   public gear = 1; // -1 = R, 0 = N, 1..5
   public transmission: TransmissionMode = 'AT';
-  public carId: PlayableCarId = 'agyo';
+  public carId: PlayableCarId = 'briyo';
   public fuelPct = 88;
   public odometerKm = 0;
   public steerAngleRad = 0;
@@ -224,7 +224,7 @@ export class VehiclePhysics {
 
     // Fuel consumption (realistic pacing so SPBU matters!)
     if (throttle > 0.05 && this.speedKmh > 1) {
-      const burnRate = (0.045 + throttle * 0.095) * (spec.id === 'agyo' ? 0.85 : 1.0);
+      const burnRate = (0.045 + throttle * 0.095) * (spec.id === 'marchi' ? 0.88 : 1.0);
       this.fuelPct = Math.max(0, this.fuelPct - burnRate * dt);
     }
 

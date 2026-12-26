@@ -4,6 +4,7 @@ export interface RoadMaterialSet {
   asphalt: THREE.MeshStandardMaterial;
   concrete: THREE.MeshStandardMaterial;
   gravel: THREE.MeshStandardMaterial;
+  kanstin: THREE.MeshStandardMaterial;
   ground: THREE.MeshStandardMaterial;
   grass: THREE.MeshStandardMaterial;
   buildingOffice: THREE.MeshStandardMaterial;
@@ -30,42 +31,56 @@ function configureRepeat(tex: THREE.CanvasTexture, rx: number, ry: number, srgb 
 }
 
 function createAsphaltTextures(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
-  const size = 512;
+  const size = 1024;
   const [c, ctx] = makeCanvas(size);
   const [b, bctx] = makeCanvas(size);
 
-  // Dark warm weathered Medan asphalt
-  ctx.fillStyle = '#2d2f33';
+  // Rich weathered Medan asphalt base
+  ctx.fillStyle = '#2b2d31';
   ctx.fillRect(0, 0, size, size);
   bctx.fillStyle = '#7f7f7f';
   bctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 24000; i++) {
+  // High-density aggregate grain
+  for (let i = 0; i < 65000; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    const v = 34 + Math.floor(Math.random() * 28);
+    const v = 30 + Math.floor(Math.random() * 34);
     ctx.fillStyle = `rgb(${v},${v + 1},${v + 3})`;
     ctx.fillRect(x, y, 2, 2);
-    const bv = 95 + Math.floor(Math.random() * 65);
+    const bv = 88 + Math.floor(Math.random() * 82);
     bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
     bctx.fillRect(x, y, 2, 2);
   }
 
-  // Subtle tire wear tracks
-  ctx.fillStyle = 'rgba(20,21,23,0.22)';
-  ctx.fillRect(size * 0.2, 0, size * 0.14, size);
-  ctx.fillRect(size * 0.66, 0, size * 0.14, size);
-
-  // Dashed white lane divider
-  ctx.fillStyle = 'rgba(240, 238, 226, 0.85)';
-  for (let y = 0; y < size; y += 96) {
-    ctx.fillRect(size * 0.488, y + 12, size * 0.024, 48);
+  // Subtle asphalt repair patches (authentic Medan street character)
+  for (let p = 0; p < 4; p++) {
+    const px = 80 + Math.random() * (size - 280);
+    const py = Math.random() * (size - 160);
+    const pw = 90 + Math.random() * 140;
+    const ph = 70 + Math.random() * 120;
+    ctx.fillStyle = 'rgba(26, 27, 30, 0.36)';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(18, 18, 20, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(px, py, pw, ph);
   }
 
-  // Edge shoulder lines
-  ctx.fillStyle = 'rgba(225, 220, 200, 0.55)';
-  ctx.fillRect(14, 0, 8, size);
-  ctx.fillRect(size - 22, 0, 8, size);
+  // Tire wear polished tracks
+  ctx.fillStyle = 'rgba(18,19,21,0.24)';
+  ctx.fillRect(size * 0.19, 0, size * 0.15, size);
+  ctx.fillRect(size * 0.66, 0, size * 0.15, size);
+
+  // Crisp Indonesian white dashed lane divider
+  ctx.fillStyle = 'rgba(242, 240, 232, 0.9)';
+  for (let y = 0; y < size; y += 192) {
+    ctx.fillRect(size * 0.489, y + 24, size * 0.022, 96);
+  }
+
+  // Solid outer shoulder lines
+  ctx.fillStyle = 'rgba(232, 226, 208, 0.72)';
+  ctx.fillRect(26, 0, 14, size);
+  ctx.fillRect(size - 40, 0, 14, size);
 
   return {
     map: configureRepeat(new THREE.CanvasTexture(c), 1, 1, true),
@@ -74,33 +89,43 @@ function createAsphaltTextures(): { map: THREE.CanvasTexture; bump: THREE.Canvas
 }
 
 function createConcreteTextures(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
-  const size = 512;
+  const size = 1024;
   const [c, ctx] = makeCanvas(size);
   const [b, bctx] = makeCanvas(size);
 
-  ctx.fillStyle = '#9c9b95';
+  ctx.fillStyle = '#9b9a94';
   ctx.fillRect(0, 0, size, size);
-  bctx.fillStyle = '#909090';
+  bctx.fillStyle = '#929292';
   bctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 18000; i++) {
+  for (let i = 0; i < 45000; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    const v = 136 + Math.floor(Math.random() * 32);
+    const v = 132 + Math.floor(Math.random() * 38);
     ctx.fillStyle = `rgb(${v},${v - 1},${v - 5})`;
     ctx.fillRect(x, y, 2, 2);
-    const bv = 115 + Math.floor(Math.random() * 50);
+    const bv = 112 + Math.floor(Math.random() * 56);
     bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
     bctx.fillRect(x, y, 2, 2);
   }
 
-  // Concrete slab expansion joints (rigid pavement)
-  ctx.strokeStyle = 'rgba(55, 55, 52, 0.72)';
-  ctx.lineWidth = 5;
-  bctx.strokeStyle = '#202020';
-  bctx.lineWidth = 7;
+  // Subtle brushed concrete lines across slabs
+  ctx.strokeStyle = 'rgba(110, 108, 102, 0.14)';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < size; y += 16) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y);
+    ctx.stroke();
+  }
 
-  for (let y = 0; y <= size; y += 128) {
+  // Tar-sealed expansion joints (authentic rigid pavement)
+  ctx.strokeStyle = 'rgba(38, 38, 36, 0.85)';
+  ctx.lineWidth = 8;
+  bctx.strokeStyle = '#181818';
+  bctx.lineWidth = 10;
+
+  for (let y = 0; y <= size; y += 256) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(size, y);
@@ -117,8 +142,8 @@ function createConcreteTextures(): { map: THREE.CanvasTexture; bump: THREE.Canva
   ctx.stroke();
 
   // Yellow center stripe typical on Medan concrete arterials
-  ctx.fillStyle = 'rgba(225, 190, 60, 0.75)';
-  ctx.fillRect(size * 0.492, 0, size * 0.016, size);
+  ctx.fillStyle = 'rgba(232, 192, 48, 0.84)';
+  ctx.fillRect(size * 0.491, 0, size * 0.018, size);
 
   return {
     map: configureRepeat(new THREE.CanvasTexture(c), 1, 1, true),
@@ -127,36 +152,58 @@ function createConcreteTextures(): { map: THREE.CanvasTexture; bump: THREE.Canva
 }
 
 function createGravelTextures(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
-  const size = 512;
+  const size = 1024;
   const [c, ctx] = makeCanvas(size);
   const [b, bctx] = makeCanvas(size);
 
-  ctx.fillStyle = '#8b7760';
+  ctx.fillStyle = '#8b755c';
   ctx.fillRect(0, 0, size, size);
-  bctx.fillStyle = '#606060';
+  bctx.fillStyle = '#5e5e5e';
   bctx.fillRect(0, 0, size, size);
 
-  const palette = ['#a4927a', '#7c6a54', '#b6a792', '#695c4d', '#938370', '#c2b4a0'];
-  for (let i = 0; i < 6500; i++) {
+  // Darker dirt wheel ruts
+  ctx.fillStyle = 'rgba(82, 66, 48, 0.35)';
+  ctx.fillRect(size * 0.22, 0, size * 0.16, size);
+  ctx.fillRect(size * 0.62, 0, size * 0.16, size);
+
+  const palette = ['#a4927a', '#7c6a54', '#b6a792', '#695c4d', '#938370', '#c2b4a0', '#705e4a'];
+  for (let i = 0; i < 18000; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    const r = 1.4 + Math.random() * 4.5;
+    const r = 1.6 + Math.random() * 5.8;
     ctx.fillStyle = palette[Math.floor(Math.random() * palette.length)];
     ctx.beginPath();
-    ctx.ellipse(x, y, r, r * (0.65 + Math.random() * 0.45), Math.random() * Math.PI, 0, Math.PI * 2);
+    ctx.ellipse(x, y, r, r * (0.6 + Math.random() * 0.5), Math.random() * Math.PI, 0, Math.PI * 2);
     ctx.fill();
 
-    const bv = 130 + Math.floor(Math.random() * 120);
+    const bv = 125 + Math.floor(Math.random() * 125);
     bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
     bctx.beginPath();
-    bctx.arc(x, y, r * 0.9, 0, Math.PI * 2);
+    bctx.arc(x, y, r * 0.85, 0, Math.PI * 2);
     bctx.fill();
   }
+
+  // Soft grass edges for small alleys/gangs
+  ctx.fillStyle = 'rgba(82, 108, 52, 0.45)';
+  ctx.fillRect(0, 0, 26, size);
+  ctx.fillRect(size - 26, 0, 26, size);
 
   return {
     map: configureRepeat(new THREE.CanvasTexture(c), 1, 1, true),
     bump: configureRepeat(new THREE.CanvasTexture(b), 1, 1, false),
   };
+}
+
+function createKanstinTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256);
+  ctx.fillStyle = '#d9d8d2';
+  ctx.fillRect(0, 0, 256, 256);
+  // Iconic Indonesian black-and-white striped sidewalk curb
+  for (let y = 0; y < 256; y += 64) {
+    ctx.fillStyle = (y / 64) % 2 === 0 ? '#1e2024' : '#ecebe6';
+    ctx.fillRect(0, y, 256, 64);
+  }
+  return configureRepeat(new THREE.CanvasTexture(c), 1, 12, true);
 }
 
 function createFacadeTexture(style: 'office' | 'ruko' | 'heritage'): THREE.CanvasTexture {
@@ -190,7 +237,6 @@ function createFacadeTexture(style: 'office' | 'ruko' | 'heritage'): THREE.Canva
   } else {
     ctx.fillStyle = '#d6cfc2';
     ctx.fillRect(0, 0, size, size);
-    // Medan shophouse rolling doors on ground floor
     ctx.fillStyle = '#737980';
     ctx.fillRect(14, 175, 100, 75);
     ctx.fillRect(142, 175, 100, 75);
@@ -204,7 +250,6 @@ function createFacadeTexture(style: 'office' | 'ruko' | 'heritage'): THREE.Canva
       ctx.lineTo(242, y);
       ctx.stroke();
     }
-    // Upper windows
     for (let y = 26; y < 150; y += 52) {
       for (let x = 22; x < size; x += 58) {
         ctx.fillStyle = '#3c434a';
@@ -239,23 +284,28 @@ export function createRoadMaterialSet(): RoadMaterialSet {
     asphalt: new THREE.MeshStandardMaterial({
       map: asphalt.map,
       bumpMap: asphalt.bump,
-      bumpScale: 0.04,
+      bumpScale: 0.045,
       roughness: 0.84,
       metalness: 0.06,
     }),
     concrete: new THREE.MeshStandardMaterial({
       map: concrete.map,
       bumpMap: concrete.bump,
-      bumpScale: 0.06,
+      bumpScale: 0.07,
       roughness: 0.9,
       metalness: 0.03,
     }),
     gravel: new THREE.MeshStandardMaterial({
       map: gravel.map,
       bumpMap: gravel.bump,
-      bumpScale: 0.14,
+      bumpScale: 0.16,
       roughness: 0.98,
       metalness: 0.0,
+    }),
+    kanstin: new THREE.MeshStandardMaterial({
+      map: createKanstinTexture(),
+      roughness: 0.82,
+      metalness: 0.02,
     }),
     ground: new THREE.MeshStandardMaterial({
       color: '#5a5a52',

@@ -60,12 +60,12 @@ export class TrafficManager {
 
   private pickNpcType(): VehicleTypeId {
     const r = Math.random();
-    // Medan realistic traffic mix: ~48% motorbikes, ~22% Inovix, ~16% Fortunir, ~14% Agyo/Briyo
-    if (r < 0.28) return 'bitto';
-    if (r < 0.48) return 'enmek';
-    if (r < 0.70) return 'inovix';
-    if (r < 0.86) return 'fortunir';
-    if (r < 0.93) return 'agyo';
+    // Medan realistic traffic mix: ~45% motorbikes, ~26% Avanzo, ~12% Fortunir, ~17% Briyo/Marchi
+    if (r < 0.25) return 'bitto';
+    if (r < 0.45) return 'enmek';
+    if (r < 0.71) return 'avanzo';
+    if (r < 0.83) return 'fortunir';
+    if (r < 0.92) return 'marchi';
     return 'briyo';
   }
 

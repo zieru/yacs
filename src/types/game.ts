@@ -4,9 +4,9 @@ export type WeatherMode = 'hot' | 'cloudy' | 'rain';
 
 export type WeatherOverride = 'auto' | WeatherMode;
 
-export type PlayableCarId = 'agyo' | 'briyo';
+export type PlayableCarId = 'briyo' | 'marchi';
 
-export type VehicleTypeId = 'agyo' | 'briyo' | 'inovix' | 'fortunir' | 'bitto' | 'enmek';
+export type VehicleTypeId = 'briyo' | 'marchi' | 'avanzo' | 'fortunir' | 'bitto' | 'enmek';
 
 export type TransmissionMode = 'AT' | 'MT';
 
@@ -111,6 +111,7 @@ export interface VehicleSpec {
   fuelCapacityL: number;
   defaultColor: string;
   plate: string;
+  modelUrl?: string;
   description: string;
 }
 

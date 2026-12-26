@@ -73,8 +73,8 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const [selectedCar, setSelectedCar] = useState<PlayableCarId>('agyo');
-  const [selectedColor, setSelectedColor] = useState('#e63946');
+  const [selectedCar, setSelectedCar] = useState<PlayableCarId>('briyo');
+  const [selectedColor, setSelectedColor] = useState('#f5b800');
   const [transmission, setTransmission] = useState<TransmissionMode>('AT');
   const [graphicsPreset, setGraphicsPreset] = useState<GraphicsPreset>('high');
   const [trafficDensity, setTrafficDensity] = useState<TrafficDensity>('normal');
@@ -316,7 +316,7 @@ export function App() {
             <div>
               <div className="section-title">Pilih Mobil (Playable)</div>
               <div style={{ display: 'flex', gap: 8 }}>
-                {(['agyo', 'briyo'] as PlayableCarId[]).map((id) => {
+                {(['briyo', 'marchi'] as PlayableCarId[]).map((id) => {
                   const spec = VEHICLE_SPECS[id];
                   return (
                     <button

@@ -99,7 +99,7 @@ describe('Medan map math & surface lookup', () => {
 describe('SaveManager serialization', () => {
   it('round-trips SaveDataV1 cleanly', () => {
     const save = createDefaultSave();
-    save.player.carId = 'briyo';
+    save.player.carId = 'marchi';
     save.player.odometerKm = 12.4;
     save.player.fuelPct = 45.5;
     save.discoveredStreets.push('Jl. Ahmad Yani (Kesawan)');
@@ -107,7 +107,7 @@ describe('SaveManager serialization', () => {
     const raw = serializeSave(save);
     const parsed = parseSaveJson(raw);
     expect(parsed).not.toBeNull();
-    expect(parsed?.player.carId).toBe('briyo');
+    expect(parsed?.player.carId).toBe('marchi');
     expect(parsed?.player.odometerKm).toBe(12.4);
     expect(parsed?.discoveredStreets).toContain('Jl. Ahmad Yani (Kesawan)');
   });
@@ -118,17 +118,23 @@ describe('SaveManager serialization', () => {
   });
 });
 
-describe('Vehicle roster (parody names & playable constraints)', () => {
-  it('only allows Toyoka Agyo and Hondo Briyo to be playable', () => {
+describe('Vehicle roster (static GLB models & playable constraints)', () => {
+  it('only allows Hondo Briyo and Nisano Marchi to be playable', () => {
     const playable = Object.values(VEHICLE_SPECS)
       .filter((v) => v.playable)
       .map((v) => v.id)
       .sort();
-    expect(playable).toEqual(['agyo', 'briyo']);
+    expect(playable).toEqual(['briyo', 'marchi']);
   });
 
-  it('includes NPC cars (Inovix, Fortunir) and motorbikes (Bitto, Enmek)', () => {
-    expect(VEHICLE_SPECS.inovix.playable).toBe(false);
+  it('defines static GLB model URLs for Briyo, Marchi, and Avanzo', () => {
+    expect(VEHICLE_SPECS.briyo.modelUrl).toBe('models/briyo.glb');
+    expect(VEHICLE_SPECS.marchi.modelUrl).toBe('models/marchi.glb');
+    expect(VEHICLE_SPECS.avanzo.modelUrl).toBe('models/avanzo.glb');
+  });
+
+  it('includes NPC cars (Avanzo, Fortunir) and motorbikes (Bitto, Enmek)', () => {
+    expect(VEHICLE_SPECS.avanzo.playable).toBe(false);
     expect(VEHICLE_SPECS.fortunir.playable).toBe(false);
     expect(VEHICLE_SPECS.bitto.category).toBe('motorbike');
     expect(VEHICLE_SPECS.enmek.category).toBe('motorbike');

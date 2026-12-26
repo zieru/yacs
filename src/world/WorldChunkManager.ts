@@ -271,6 +271,71 @@ export class WorldChunkManager {
     return g;
   }
 
+  private buildStreetlights(): void {
+    const positions: { x: number; z: number; rotY: number }[] = [];
+    for (const road of this.mapData.roads) {
+      if (road.highway !== 'primary' && road.highway !== 'trunk') continue;
+      for (let i = 0; i < road.points.length - 1; i++) {
+        const [x1, z1] = road.points[i];
+        const [x2, z2] = road.points[i + 1];
+        const dx = x2 - x1;
+        const dz = z2 - z1;
+        const len = Math.hypot(dx, dz);
+        if (len < 40) continue;
+        const nx = -dz / len;
+        const nz = dx / len;
+        const steps = Math.floor(len / 55);
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps;
+          const side = s % 2 === 0 ? 1 : -1;
+          const px = x1 + dx * t + nx * side * (road.width * 0.5 + 1.4);
+          const pz = z1 + dz * t + nz * side * (road.width * 0.5 + 1.4);
+          positions.push({ x: px, z: pz, rotY: Math.atan2(dx, dz) + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
+        }
+      }
+    }
+    if (positions.length === 0) return;
+
+    const poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 7.6, 6);
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#39414a', metalness: 0.65, roughness: 0.45 });
+    const headGeo = new THREE.BoxGeometry(1.1, 0.18, 0.42);
+    const headMat = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
+
+    const poles = new THREE.InstancedMesh(poleGeo, poleMat, positions.length);
+    const heads = new THREE.InstancedMesh(headGeo, headMat, positions.length);
+    const dummy = new THREE.Object3D();
+
+    positions.forEach((p, i) => {
+      dummy.position.set(p.x, 3.8, p.z);
+      dummy.rotation.set(0, p.rotY, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(p.x + Math.sin(p.rotY) * -0.55, 7.55, p.z + Math.cos(p.rotY) * -0.55);
+      dummy.updateMatrix();
+      heads.setMatrixAt(i, dummy.matrix);
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    heads.instanceMatrix.needsUpdate = true;
+    this.group.add(poles, heads);
+  }
+
+  private buildZebraCrossings(): void {
+    const stripeMat = new THREE.MeshBasicMaterial({ color: '#f1f5f9' });
+    const stripeGeo = new THREE.PlaneGeometry(0.7, 3.4);
+    for (const tl of this.mapData.trafficLights) {
+      for (const offset of [-9, 9]) {
+        for (let k = -4; k <= 4; k++) {
+          const s = new THREE.Mesh(stripeGeo, stripeMat);
+          s.rotation.x = -Math.PI / 2;
+          s.position.set(tl.x + k * 1.25, 0.06, tl.z + offset);
+          this.group.add(s);
+        }
+      }
+    }
+  }
+
   private buildTrafficLights(): void {
     const poleMat = new THREE.MeshStandardMaterial({ color: '#2b2d30', metalness: 0.6, roughness: 0.5 });
     const boxMat = new THREE.MeshStandardMaterial({ color: '#1a1c1e', roughness: 0.6 });

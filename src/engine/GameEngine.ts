@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type {
   CameraMode,
   GraphicsPreset,
@@ -14,7 +15,7 @@ import { WorldChunkManager } from '../world/WorldChunkManager';
 import { WeatherSystem } from '../environment/WeatherSystem';
 import { ParticleSystem } from '../environment/ParticleSystem';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
-import { createVehicleRig, type VehicleRig } from '../vehicles/VehicleModels';
+import { createVehicleRig, preloadVehicleModels, type VehicleRig } from '../vehicles/VehicleModels';
 import { TrafficManager } from '../traffic/TrafficManager';
 import { AudioEngine } from '../audio/AudioEngine';
 import { createDefaultSave, saveToLocalStorage } from '../save/SaveManager';
@@ -73,6 +74,10 @@ export class GameEngine {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+
     this.camera = new THREE.PerspectiveCamera(
       62,
       (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight),
@@ -88,7 +93,10 @@ export class GameEngine {
   public async init(initialSave?: SaveDataV1 | null): Promise<void> {
     const save = initialSave || createDefaultSave();
 
-    const res = await fetch(`${import.meta.env.BASE_URL}data/medan-2km/map.json`);
+    const [res] = await Promise.all([
+      fetch(`${import.meta.env.BASE_URL}data/medan-2km/map.json`),
+      preloadVehicleModels(),
+    ]);
     this.mapData = (await res.json()) as MedanMapData;
 
     this.weather = new WeatherSystem(this.scene);
